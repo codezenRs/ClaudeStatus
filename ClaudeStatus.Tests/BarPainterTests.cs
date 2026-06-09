@@ -29,7 +29,7 @@ public class BarPainterTests
     [Fact]
     public void FormatCountdown_WhenExactly60Min_ReturnsHoursAndMinutes()
     {
-        var resetsAt = DateTime.UtcNow.AddHours(1).AddSeconds(1); // buffer for test execution time
+        var resetsAt = DateTime.UtcNow.AddHours(1).AddSeconds(10); // buffer for test execution time
         Assert.Equal("1h 0m", BarPainter.FormatCountdown(resetsAt));
     }
 

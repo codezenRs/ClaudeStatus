@@ -38,22 +38,25 @@ public static class BarPainter
         float trackW = area.Width - labelWidth - pctWidth - innerGap * 2f;
         float barY   = area.Top + (area.Height - barHeight) / 2f;
 
-        using var labelFont = new Font("Segoe UI", 7.5f);
-        var lSize = g.MeasureString(label, labelFont);
-        g.DrawString(label, labelFont, new SolidBrush(LabelColor),
+        using var font       = new Font("Segoe UI", 7.5f);
+        using var labelBrush = new SolidBrush(LabelColor);
+        using var trackBrush = new SolidBrush(TrackColor);
+        var barColor         = GetBarColor(utilization);
+        using var barBrush   = new SolidBrush(barColor);
+
+        var lSize = g.MeasureString(label, font);
+        g.DrawString(label, font, labelBrush,
             area.Left, area.Top + (area.Height - lSize.Height) / 2f);
 
-        g.FillRectangle(new SolidBrush(TrackColor), trackX, barY, trackW, barHeight);
+        g.FillRectangle(trackBrush, trackX, barY, trackW, barHeight);
 
-        var barColor = GetBarColor(utilization);
-        float fillW  = Math.Clamp((float)(utilization / 100.0) * trackW, 0f, trackW);
+        float fillW = Math.Clamp((float)(utilization / 100.0) * trackW, 0f, trackW);
         if (fillW > 0)
-            g.FillRectangle(new SolidBrush(barColor), trackX, barY, fillW, barHeight);
+            g.FillRectangle(barBrush, trackX, barY, fillW, barHeight);
 
-        using var pctFont = new Font("Segoe UI", 7.5f);
         string pctText = $"{(int)Math.Clamp(utilization, 0, 100)}%";
-        var pSize = g.MeasureString(pctText, pctFont);
-        g.DrawString(pctText, pctFont, new SolidBrush(barColor),
+        var pSize = g.MeasureString(pctText, font);
+        g.DrawString(pctText, font, barBrush,
             trackX + trackW + innerGap, area.Top + (area.Height - pSize.Height) / 2f);
     }
 }
