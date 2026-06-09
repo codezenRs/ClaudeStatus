@@ -38,7 +38,11 @@ public sealed class ClaudeApiClient : IDisposable
                 acc.TryGetProperty("lastActiveOrgId", out var id))
                 return id.GetString()!;
         }
-        catch { /* fall through to first org */ }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        { /* fall through to first org */ }
+
+        if (orgs.Length == 0)
+            throw new InvalidOperationException("No Claude organizations found for this account.");
 
         return orgs[0].GetProperty("id").GetString()!;
     }
