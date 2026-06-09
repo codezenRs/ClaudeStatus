@@ -45,14 +45,12 @@ internal sealed class WidgetForm : Form
 
     internal void PositionOnTaskbar()
     {
-        var screen   = Screen.PrimaryScreen!;
+        var screen = Screen.PrimaryScreen;
+        if (screen == null) return;
         int taskbarH = screen.Bounds.Height - screen.WorkingArea.Height;
-        int w        = _showSonnet ? 170 : 155;
-        SetBounds(
-            screen.WorkingArea.Right - w - 8,
-            screen.WorkingArea.Bottom,
-            w,
-            taskbarH);
+        if (taskbarH <= 0) return;
+        int w = _showSonnet ? 170 : 155;
+        SetBounds(screen.WorkingArea.Right - w - 8, screen.WorkingArea.Bottom, w, taskbarH);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -115,16 +113,10 @@ internal sealed class WidgetForm : Form
         _tooltip.SetToolTip(this, string.Join("\n", lines));
     }
 
-    (string label, UsagePeriod period)[] GetBars()
-    {
-        var list = new List<(string, UsagePeriod)>
-        {
-            ("5h",  _data!.FiveHour),
-            ("7d",  _data.SevenDay)
-        };
-        if (_showSonnet) list.Add(("son", _data.SevenDaySonnet));
-        return [.. list];
-    }
+    (string label, UsagePeriod period)[] GetBars() =>
+        _showSonnet
+            ? [("5h", _data!.FiveHour), ("7d", _data.SevenDay), ("son", _data.SevenDaySonnet)]
+            : [("5h", _data!.FiveHour), ("7d", _data.SevenDay)];
 
     // WS_EX_TOOLWINDOW hides the window from Alt+Tab and the taskbar
     protected override CreateParams CreateParams
