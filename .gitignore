@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+.vs/
+# appsettings.json contains credentials — do not commit once configured
+# appsettings.json
