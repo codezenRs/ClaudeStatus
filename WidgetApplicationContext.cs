@@ -30,7 +30,11 @@ internal sealed class WidgetApplicationContext : ApplicationContext
 
         int intervalMs = Math.Max(settings.RefreshIntervalSeconds, 30) * 1000;
         _timer = new System.Timers.Timer(intervalMs) { AutoReset = true };
-        _timer.Elapsed += async (_, _) => await PollAsync();
+        _timer.Elapsed += async (_, _) =>
+        {
+            try { await PollAsync(); }
+            catch { /* PollAsync handles all errors internally */ }
+        };
         _timer.Start();
 
         _ = InitAsync();
@@ -48,6 +52,7 @@ internal sealed class WidgetApplicationContext : ApplicationContext
         {
             _form.SetState(WidgetForm.WidgetState.AuthError);
         }
+        catch (OperationCanceledException) { throw; }
         catch
         {
             _form.SetState(WidgetForm.WidgetState.Offline);
@@ -56,6 +61,7 @@ internal sealed class WidgetApplicationContext : ApplicationContext
 
     async Task PollAsync()
     {
+        if (_orgId == null) return;
         try
         {
             var data = await _client!.FetchUsageAsync(_orgId!);
@@ -65,6 +71,7 @@ internal sealed class WidgetApplicationContext : ApplicationContext
         {
             _form.SetState(WidgetForm.WidgetState.AuthError);
         }
+        catch (OperationCanceledException) { throw; }
         catch
         {
             _form.SetState(WidgetForm.WidgetState.Offline);
