@@ -10,11 +10,13 @@ internal sealed class WidgetApplicationContext : ApplicationContext
     readonly NotifyIcon           _tray;
     readonly System.Timers.Timer? _timer;
     string? _orgId;
+    bool    _isPolling;
 
     internal WidgetApplicationContext(ClaudeSettings settings)
     {
         _settings = settings;
-        _form     = new WidgetForm(settings.ShowSonnetBar);
+        _form     = new WidgetForm(settings);
+        _form.Click += async (_, _) => await PollAsync(showLoading: true);
         _form.Show();
         _tray = BuildTray();
         _tray.Visible = true;
@@ -59,9 +61,11 @@ internal sealed class WidgetApplicationContext : ApplicationContext
         }
     }
 
-    async Task PollAsync()
+    async Task PollAsync(bool showLoading = false)
     {
-        if (_orgId == null) return;
+        if (_orgId == null || _isPolling) return;
+        _isPolling = true;
+        if (showLoading) _form.SetState(WidgetForm.WidgetState.Loading);
         try
         {
             var data = await _client!.FetchUsageAsync(_orgId!);
@@ -76,12 +80,16 @@ internal sealed class WidgetApplicationContext : ApplicationContext
         {
             _form.SetState(WidgetForm.WidgetState.Offline);
         }
+        finally
+        {
+            _isPolling = false;
+        }
     }
 
     NotifyIcon BuildTray()
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Refresh Now", null, async (_, _) => await PollAsync());
+        menu.Items.Add("Refresh Now", null, async (_, _) => await PollAsync(showLoading: true));
         menu.Items.Add("Open appsettings.json", null, (_, _) =>
         {
             var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");

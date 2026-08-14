@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -10,14 +11,22 @@ internal sealed class WidgetForm : Form
 {
     internal enum WidgetState { Loading, Normal, AuthError, Offline, NotConfigured }
 
+    [DllImport("user32.dll")] static extern bool SetWindowPos(
+        IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+    static readonly IntPtr HWND_TOPMOST = new(-1);
+    const uint SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_NOACTIVATE = 0x0010;
+
     UsageData?        _data;
     WidgetState       _state = WidgetState.Loading;
     readonly bool     _showSonnet;
-    readonly ToolTip  _tooltip = new();
+    readonly int      _leftOffsetPx;
+    readonly ToolTip  _tooltip    = new();
+    readonly System.Windows.Forms.Timer _topmostTimer = new() { Interval = 500 };
 
-    internal WidgetForm(bool showSonnet)
+    internal WidgetForm(ClaudeSettings settings)
     {
-        _showSonnet = showSonnet;
+        _showSonnet   = settings.ShowSonnetBar;
+        _leftOffsetPx = settings.LeftOffsetPx;
 
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar   = false;
@@ -32,6 +41,9 @@ internal sealed class WidgetForm : Form
 
         PositionOnTaskbar();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        _topmostTimer.Tick += (_, _) => SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        _topmostTimer.Start();
     }
 
     internal void SetState(WidgetState state, UsageData? data = null)
@@ -50,7 +62,7 @@ internal sealed class WidgetForm : Form
         int taskbarH = screen.Bounds.Height - screen.WorkingArea.Height;
         if (taskbarH <= 0) return;
         int w = _showSonnet ? 170 : 155;
-        SetBounds(screen.WorkingArea.Right - w - 8, screen.WorkingArea.Bottom, w, taskbarH);
+        SetBounds(screen.WorkingArea.Left + _leftOffsetPx, screen.WorkingArea.Bottom, w, taskbarH);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -88,9 +100,12 @@ internal sealed class WidgetForm : Form
         float y    = 5f;
         foreach (var (label, period) in bars)
         {
+            string displayLabel = label is "5h" or "7d"
+                ? BarPainter.FormatCountdownCompact(period.ResetsAt)
+                : label;
             BarPainter.DrawBarRow(g,
                 new RectangleF(8, y, ClientSize.Width - 16, rowH),
-                label, period.Utilization);
+                displayLabel, period.Utilization);
             y += rowH;
         }
     }
@@ -113,10 +128,18 @@ internal sealed class WidgetForm : Form
         _tooltip.SetToolTip(this, string.Join("\n", lines));
     }
 
-    (string label, UsagePeriod period)[] GetBars() =>
-        _showSonnet
-            ? [("5h", _data!.FiveHour), ("7d", _data.SevenDay), ("son", _data.SevenDaySonnet)]
-            : [("5h", _data!.FiveHour), ("7d", _data.SevenDay)];
+    (string label, UsagePeriod period)[] GetBars()
+    {
+        var candidates = new (string, UsagePeriod?)[]
+        {
+            ("5h",  _data!.FiveHour),
+            ("7d",  _data.SevenDay),
+            ("son", _showSonnet ? _data.SevenDaySonnet : null),
+        };
+        return [.. candidates
+            .Where(b => b.Item2 != null)
+            .Select(b => (b.Item1, b.Item2!))];
+    }
 
     // WS_EX_TOOLWINDOW hides the window from Alt+Tab and the taskbar
     protected override CreateParams CreateParams
@@ -135,6 +158,7 @@ internal sealed class WidgetForm : Form
     {
         if (disposing)
         {
+            _topmostTimer.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _tooltip.Dispose();
         }

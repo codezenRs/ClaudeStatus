@@ -1,4 +1,4 @@
-using System.Net;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace ClaudeStatus;
@@ -11,17 +11,10 @@ public sealed class ClaudeApiClient : IDisposable
         "AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/120.0.0.0 Safari/537.36";
 
-    readonly HttpClient     _http;
     readonly ClaudeSettings _settings;
     static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
-    public ClaudeApiClient(ClaudeSettings settings)
-    {
-        _settings = settings;
-        _http = new HttpClient();
-        _http.DefaultRequestHeaders.Add("User-Agent", UserAgent);
-        _http.DefaultRequestHeaders.Add("anthropic-client-platform", "web_claude_ai");
-    }
+    public ClaudeApiClient(ClaudeSettings settings) => _settings = settings;
 
     public async Task<string> ResolveOrgIdAsync(CancellationToken ct = default)
     {
@@ -44,7 +37,7 @@ public sealed class ClaudeApiClient : IDisposable
         if (orgs.Length == 0)
             throw new InvalidOperationException("No Claude organizations found for this account.");
 
-        return orgs[0].GetProperty("id").GetString()!;
+        return orgs[0].GetProperty("uuid").GetString()!;
     }
 
     public async Task<UsageData> FetchUsageAsync(string orgId, CancellationToken ct = default)
@@ -54,16 +47,46 @@ public sealed class ClaudeApiClient : IDisposable
         return JsonSerializer.Deserialize<UsageData>(json, JsonOpts)!;
     }
 
+    // curl.exe (bundled with Windows 10+) bypasses Cloudflare TLS fingerprinting
+    // that blocks .NET's SocketsHttpHandler.
     async Task<string> SendAsync(string path, string cookieHeader, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, BaseUrl + path);
-        req.Headers.Add("Cookie", cookieHeader);
-        var resp = await _http.SendAsync(req, ct);
-        if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        var psi = new ProcessStartInfo("curl.exe")
+        {
+            UseShellExecute        = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError  = true,
+            CreateNoWindow         = true,
+        };
+        psi.ArgumentList.Add("-s");
+        psi.ArgumentList.Add("-H"); psi.ArgumentList.Add($"Cookie: {cookieHeader}");
+        psi.ArgumentList.Add("-H"); psi.ArgumentList.Add($"User-Agent: {UserAgent}");
+        psi.ArgumentList.Add("-H"); psi.ArgumentList.Add("anthropic-client-platform: web_claude_ai");
+        psi.ArgumentList.Add("-H"); psi.ArgumentList.Add("Accept: application/json");
+        psi.ArgumentList.Add("-w"); psi.ArgumentList.Add("\n%{http_code}");
+        psi.ArgumentList.Add(BaseUrl + path);
+
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Failed to start curl.exe");
+
+        var output = await proc.StandardOutput.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct);
+
+        var lastNl = output.LastIndexOf('\n');
+        var body   = lastNl < 0 ? output : output[..lastNl];
+        var status = lastNl < 0 ? "" : output[(lastNl + 1)..].Trim();
+
+        if (!int.TryParse(status, out var code))
+            throw new HttpRequestException("curl returned unexpected output.");
+
+        if (code is 401 or 403)
             throw new UnauthorizedAccessException("Session expired or invalid.");
-        resp.EnsureSuccessStatusCode();
-        return await resp.Content.ReadAsStringAsync(ct);
+
+        if (code < 200 || code >= 300)
+            throw new HttpRequestException($"HTTP {code}");
+
+        return body;
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose() { /* no unmanaged resources */ }
 }

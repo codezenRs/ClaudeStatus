@@ -18,18 +18,30 @@ public static class BarPainter
         _     => Indigo
     };
 
-    public static string FormatCountdown(DateTime resetsAt)
+    public static string FormatCountdown(DateTime? resetsAt)
     {
-        var remaining = resetsAt.ToUniversalTime() - DateTime.UtcNow;
+        if (resetsAt == null) return "—";
+        var remaining = resetsAt.Value.ToUniversalTime() - DateTime.UtcNow;
         if (remaining <= TimeSpan.Zero) return "resetting";
         if (remaining.TotalMinutes < 60) return $"{(int)remaining.TotalMinutes}m";
         return $"{(int)remaining.TotalHours}h {remaining.Minutes}m";
     }
 
+    // Same as FormatCountdown but without the space, for use as a compact bar-row label.
+    public static string FormatCountdownCompact(DateTime? resetsAt)
+    {
+        if (resetsAt == null) return "—";
+        var remaining = resetsAt.Value.ToUniversalTime() - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero) return "now";
+        if (remaining.TotalDays >= 1) return $"{(int)remaining.TotalDays}d{remaining.Hours}h";
+        if (remaining.TotalMinutes < 60) return $"{(int)remaining.TotalMinutes}m";
+        return $"{(int)remaining.TotalHours}h{remaining.Minutes}m";
+    }
+
     // Draws one bar row: [label]  [====track====]  [pct%]
     public static void DrawBarRow(Graphics g, RectangleF area, string label, double utilization)
     {
-        const float labelWidth = 24f;
+        const float labelWidth = 40f;
         const float pctWidth   = 34f;
         const float innerGap   = 4f;
         const float barHeight  = 4f;
