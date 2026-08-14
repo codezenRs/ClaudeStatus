@@ -4,6 +4,8 @@ A borderless Windows Forms widget that sits in the empty taskbar space near the 
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![Windows Forms](https://img.shields.io/badge/UI-Windows%20Forms-0078D6)
 
+![ClaudeStatus screenshot](Screenshot.png)
+
 ## Features
 
 - Stacked usage bars for 5h / 7d / 7d-Sonnet limits, color-coded by utilization
