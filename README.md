@@ -1,10 +1,20 @@
 # ClaudeStatus
 
-A borderless Windows Forms widget that sits in the empty taskbar space near the system clock and shows your [Claude.ai](https://claude.ai) usage limits as live progress bars — 5-hour session, 7-day, and 7-day Sonnet.
+A borderless Windows Forms widget that sits in the empty taskbar space on the left side, near the weather widget, and shows your [Claude.ai](https://claude.ai) usage limits as live progress bars — 5-hour session, 7-day, and 7-day Sonnet.
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![Windows Forms](https://img.shields.io/badge/UI-Windows%20Forms-0078D6)
 
 ![ClaudeStatus screenshot](Screenshot.png)
+
+## Quick start (download & run)
+
+1. Download the latest release zip from the [Releases](../../releases) page and extract it to a folder of your choice.
+2. Log into [claude.ai](https://claude.ai) in your browser, open DevTools → Application/Storage → Cookies, and copy the value of the `sessionKey` cookie (starts with `sk-ant-sid...`).
+3. Open `appsettings.json` in the extracted folder and paste it into `Claude.SessionKey`.
+4. Run `ClaudeStatus.exe`. The widget docks itself into the taskbar on the left side, near the weather widget — click it any time to force a refresh, or right-click the tray icon for Refresh Now / Open appsettings.json / Exit.
+5. *(Optional)* Launch it automatically at sign-in: press `Win+R`, run `shell:startup`, then create a shortcut to `ClaudeStatus.exe` inside the folder that opens.
+
+The release binary is self-contained — it bundles the .NET runtime, so no separate .NET install is required. No install, no admin rights — just extract and run. Building from source instead? See [Getting started](#getting-started) below.
 
 ## Features
 
@@ -19,8 +29,8 @@ A borderless Windows Forms widget that sits in the empty taskbar space near the 
 ## Requirements
 
 - Windows 10+ with `curl.exe` available on `PATH` (bundled by default since Windows 10 1803)
-- .NET 10 SDK to build/run
 - A Claude.ai account and its session cookie value
+- .NET 10 SDK — only needed if you're building from source; the release binary is self-contained and needs no separate .NET install
 
 ## Getting started
 
